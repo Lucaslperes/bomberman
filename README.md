@@ -22,6 +22,7 @@ O projeto consiste em uma versão minimalista do clássico jogo Bomberman, desen
 - Bombas com fusível e explosão em formato de cruz, com alcance de duas células.
 - Condições de vitória e derrota.
 - Reinício da partida utilizando a tecla `R`.
+- Menu inicial com botão para começar e controles na tela.
 
 ## 🚀 2. Como executar
 
@@ -31,9 +32,9 @@ Abra o arquivo `index.html`, localizado na pasta `bomberman`, diretamente no nav
 
 Alternativamente, utilize a galeria principal do projeto: abra o `index.html` da raiz e selecione o card **Bomberman**.
 
-### Passo 2 — Iniciar o jogo
+### Passo 2 — Abrir o menu
 
-O jogo é iniciado automaticamente após o carregamento da página.
+Use o botão **JOGAR** ou pressione `Enter` para iniciar uma partida.
 
 ### Passo 3 — Controles
 

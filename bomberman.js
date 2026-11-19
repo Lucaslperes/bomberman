@@ -12,8 +12,16 @@ class Bomberman extends JS_CG_2D_API {
     this.QTD_INIMIGOS = 3;
 
     this.teclas = {};
+    this.jogoIniciado = false;
+    this.menuJogar = { x: 180, y: 354, largura: 240, altura: 54 };
+    this.mouse = { x: -1, y: -1 };
     this.mapa = new Mapa(this.COLS, this.ROWS);
     this.resetarJogo();
+  }
+
+  iniciarJogo() {
+    this.resetarJogo();
+    this.jogoIniciado = true;
   }
 
   resetarJogo() {
@@ -29,8 +37,7 @@ class Bomberman extends JS_CG_2D_API {
     const candidatos = this.mapa
       .celulasLivres([spawn])
       .filter(
-        (c) =>
-          Math.abs(c.col - spawn.col) + Math.abs(c.row - spawn.row) >= 6,
+        (c) => Math.abs(c.col - spawn.col) + Math.abs(c.row - spawn.row) >= 6,
       );
 
     for (let i = candidatos.length - 1; i > 0; i--) {
@@ -38,13 +45,17 @@ class Bomberman extends JS_CG_2D_API {
       [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
     }
 
-    return candidatos
-      .slice(0, qtd)
-      .map((c) => new Inimigo(c.col, c.row));
+    return candidatos.slice(0, qtd).map((c) => new Inimigo(c.col, c.row));
   }
 
   teclaPressionada(e) {
     this.teclas[e.code] = true;
+
+    if (!this.jogoIniciado) {
+      if (e.code === "Enter") this.iniciarJogo();
+      if (e.altKey && e.code === "KeyF") this.telaCheia();
+      return;
+    }
 
     if (e.code === "Space") this._plantarBomba();
     if (e.code === "KeyR") this.resetarJogo();
@@ -53,6 +64,24 @@ class Bomberman extends JS_CG_2D_API {
 
   teclaLiberada(e) {
     this.teclas[e.code] = false;
+  }
+
+  cliqueDoMouse(e) {
+    const b = this.menuJogar;
+    if (
+      !this.jogoIniciado &&
+      e.x >= b.x &&
+      e.x <= b.x + b.largura &&
+      e.y >= b.y &&
+      e.y <= b.y + b.altura
+    ) {
+      this.iniciarJogo();
+    }
+  }
+
+  movimentoDoMouse(e) {
+    this.mouse.x = e.x;
+    this.mouse.y = e.y;
   }
 
   _plantarBomba() {
@@ -74,6 +103,7 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   atualizar(dt) {
+    if (!this.jogoIniciado) return;
     if (!this.jogador.vivo || this.vitoria) return;
 
     const ocupada = (c, r) => this._bombaSolidaEm(c, r);
@@ -93,8 +123,7 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   _checarDanos() {
-    const atingido = (col, row) =>
-      this.bombas.some((b) => b.atinge(col, row));
+    const atingido = (col, row) => this.bombas.some((b) => b.atinge(col, row));
 
     this.inimigos = this.inimigos.filter(
       (i) => !atingido(i.pos.col, i.pos.row),
@@ -116,6 +145,11 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   desenhar() {
+    if (!this.jogoIniciado) {
+      this._desenharMenu();
+      return;
+    }
+
     this.limparTela(COR.FUNDO);
 
     this.mapa.desenhar(this, this.CELULA);
@@ -131,6 +165,101 @@ class Bomberman extends JS_CG_2D_API {
     }
 
     this._desenharHud();
+  }
+
+  _desenharMenu() {
+    this.limparTela(COR.FUNDO);
+
+    this.preenchimento("#111827");
+    this.retangulo(0, 0, this.larguraTela(), this.alturaTela(), Estilo.PREENCHIDO);
+
+    this.preenchimento("rgba(34, 197, 94, 0.06)");
+    for (let x = 20; x < this.larguraTela(); x += 40) {
+      this.retangulo(x, 0, 1, this.alturaTela(), Estilo.PREENCHIDO);
+    }
+    for (let y = 20; y < this.alturaTela(); y += 40) {
+      this.retangulo(0, y, this.larguraTela(), 1, Estilo.PREENCHIDO);
+    }
+
+    this.preenchimento("#94a3b8");
+    this._textoCentralizado("ARCADE  /  JOGO DE ESTRATÉGIA", 300, 73, 13, "bold");
+    this.preenchimento("#f8fafc");
+    this._textoCentralizado("BOMBERMAN", 300, 137, 52, "bold");
+    this.preenchimento("#fbbf24");
+    this._textoCentralizado("SOBREVIVA. EXPLODA. VENÇA.", 300, 166, 15, "bold");
+
+    this._desenharPranchaMenu();
+
+    const b = this.menuJogar;
+    const sobreBotao =
+      this.mouse.x >= b.x &&
+      this.mouse.x <= b.x + b.largura &&
+      this.mouse.y >= b.y &&
+      this.mouse.y <= b.y + b.altura;
+    this.preenchimento(sobreBotao ? "#fcd34d" : "#fbbf24");
+    this.retangulo(b.x, b.y, b.largura, b.altura, Estilo.PREENCHIDO);
+    this.preenchimento("#172033");
+    this._textoCentralizado(
+      "JOGAR",
+      b.x + b.largura / 2,
+      b.y + 35,
+      18,
+      "bold",
+    );
+
+    this.preenchimento("#cbd5e1");
+    this._textoCentralizado("ENTER ou clique para começar", 300, 439, 14);
+    this.preenchimento("#64748b");
+    this._textoCentralizado(
+      "WASD / SETAS  mover     •     ESPAÇO  bomba     •     R  reiniciar",
+      300,
+      478,
+      13,
+    );
+  }
+
+  _desenharPranchaMenu() {
+    const x = 188;
+    const y = 198;
+    const celula = 32;
+    const mapa = [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 0, 2, 0, 0, 1],
+      [1, 0, 1, 0, 1, 0, 1],
+      [1, 0, 0, 0, 0, 0, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+    ];
+
+    this.preenchimento("#0f172a");
+    this.retangulo(x - 8, y - 8, celula * 7 + 16, celula * 5 + 16, Estilo.PREENCHIDO);
+
+    for (let row = 0; row < mapa.length; row++) {
+      for (let col = 0; col < mapa[row].length; col++) {
+        const tile = mapa[row][col];
+        const px = x + col * celula;
+        const py = y + row * celula;
+        this.preenchimento(
+          tile === 1 ? "#475569" : tile === 2 ? "#a87945" : "#1e293b",
+        );
+        this.retangulo(px + 1, py + 1, celula - 2, celula - 2, Estilo.PREENCHIDO);
+      }
+    }
+
+    this.preenchimento("#22c55e");
+    this.circulo(x + celula + 8, y + celula + 8, 16, 16, Estilo.PREENCHIDO);
+    this.preenchimento("#ef4444");
+    this.circulo(x + celula * 5 + 8, y + celula * 3 + 8, 16, 16, Estilo.PREENCHIDO);
+    this.preenchimento("#0b1220");
+    this.circulo(x + celula * 3 + 9, y + celula * 3 + 9, 14, 14, Estilo.PREENCHIDO);
+    this.preenchimento("#f87171");
+    this.circulo(x + celula * 3 + 18, y + celula * 3 + 4, 5, 5, Estilo.PREENCHIDO);
+  }
+
+  _textoCentralizado(texto, x, y, tamanho, tipo = "normal") {
+    this.gc.save();
+    this.gc.textAlign = "center";
+    this.texto(texto, x, y, tamanho, tipo);
+    this.gc.restore();
   }
 
   _desenharHud() {

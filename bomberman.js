@@ -8,7 +8,7 @@ class Bomberman extends JS_CG_2D_API {
     this.ROWS = 13;
     this.CELULA = 40;
     this.MAX_BOMBAS = 1;
-    this.ALCANCE = 2;
+    this.ALCANCE = 1;
     this.QTD_INIMIGOS = 3;
 
     this.teclas = {};
@@ -29,6 +29,7 @@ class Bomberman extends JS_CG_2D_API {
     this.jogador = new Jogador(1, 1);
     this.bombas = [];
     this.vitoria = false;
+    this.jogoPausado = false;
     this.inimigos = this._criarInimigos(this.QTD_INIMIGOS);
   }
 
@@ -52,14 +53,30 @@ class Bomberman extends JS_CG_2D_API {
     this.teclas[e.code] = true;
 
     if (!this.jogoIniciado) {
-      if (e.code === "Enter") this.iniciarJogo();
-      if (e.altKey && e.code === "KeyF") this.telaCheia();
+      if (e.code === "Enter") {
+        this.iniciarJogo();
+      }
+      if (e.altKey && e.code === "KeyF") {
+        this.telaCheia();
+      }
       return;
     }
 
-    if (e.code === "Space") this._plantarBomba();
-    if (e.code === "KeyR") this.resetarJogo();
-    if (e.altKey && e.code === "KeyF") this.telaCheia();
+    if (e.code === "KeyP" && !e.repeat && this.jogador.vivo && !this.vitoria) {
+      this.jogoPausado = !this.jogoPausado;
+      this.teclas = {};
+      return;
+    }
+
+    if (e.code === "Space") {
+      this._plantarBomba();
+    }
+    if (e.code === "KeyR") {
+      this.resetarJogo();
+    }
+    if (e.altKey && e.code === "KeyF") {
+      this.telaCheia();
+    }
   }
 
   teclaLiberada(e) {
@@ -103,7 +120,7 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   atualizar(dt) {
-    if (!this.jogoIniciado) return;
+    if (!this.jogoIniciado || this.jogoPausado) return;
     if (!this.jogador.vivo || this.vitoria) return;
 
     const ocupada = (c, r) => this._bombaSolidaEm(c, r);
@@ -145,6 +162,7 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   desenhar() {
+    
     if (!this.jogoIniciado) {
       this._desenharMenu();
       return;
@@ -165,25 +183,70 @@ class Bomberman extends JS_CG_2D_API {
     }
 
     this._desenharHud();
+
+    if (this.jogoPausado) {
+      this.preenchimento(COR.FUNDO_PAUSA);
+      this.retangulo(
+        0,
+        0,
+        this.larguraTela(),
+        this.alturaTela(),
+        Estilo.PREENCHIDO,
+      );
+
+      this.preenchimento(COR.TEXTO);
+      this._textoCentralizado(
+        "PAUSADO",
+        this.larguraTela() / 2,
+        this.alturaTela() / 2,
+        32,
+        "bold",
+      );
+      this.preenchimento(COR.TEXTO);
+      this._textoCentralizado(
+        "Pressione P para continuar",
+        this.larguraTela() / 2,
+        this.alturaTela() / 2 + 30,
+        14,
+      );
+    }
   }
 
   _desenharMenu() {
     this.limparTela(COR.FUNDO);
 
     this.preenchimento("#111827");
-    this.retangulo(0, 0, this.larguraTela(), this.alturaTela(), Estilo.PREENCHIDO);
+    this.retangulo(
+      0,
+      0,
+      this.larguraTela(),
+      this.alturaTela(),
+      Estilo.PREENCHIDO,
+    );
 
     this.preenchimento("rgba(34, 197, 94, 0.06)");
+
+    //Linhas de fundo
+    //Linhas verticais
     for (let x = 20; x < this.larguraTela(); x += 40) {
       this.retangulo(x, 0, 1, this.alturaTela(), Estilo.PREENCHIDO);
     }
+    //Linhas horizontais
     for (let y = 20; y < this.alturaTela(); y += 40) {
       this.retangulo(0, y, this.larguraTela(), 1, Estilo.PREENCHIDO);
     }
 
     this.preenchimento("#94a3b8");
-    this._textoCentralizado("ARCADE  /  JOGO DE ESTRATÉGIA", 300, 73, 13, "bold");
+    //Texto do menu
+    this._textoCentralizado(
+      "ARCADE  /  JOGO DE ESTRATÉGIA",
+      300,
+      73,
+      13,
+      "bold",
+    );
     this.preenchimento("#f8fafc");
+    //Título do jogo
     this._textoCentralizado("BOMBERMAN", 300, 137, 52, "bold");
     this.preenchimento("#fbbf24");
     this._textoCentralizado("SOBREVIVA. EXPLODA. VENÇA.", 300, 166, 15, "bold");
@@ -191,33 +254,32 @@ class Bomberman extends JS_CG_2D_API {
     this._desenharPranchaMenu();
 
     const b = this.menuJogar;
+    //Verifica se o mouse está sobre o botão "Jogar"
     const sobreBotao =
       this.mouse.x >= b.x &&
       this.mouse.x <= b.x + b.largura &&
       this.mouse.y >= b.y &&
       this.mouse.y <= b.y + b.altura;
+
     this.preenchimento(sobreBotao ? "#fcd34d" : "#fbbf24");
     this.retangulo(b.x, b.y, b.largura, b.altura, Estilo.PREENCHIDO);
     this.preenchimento("#172033");
-    this._textoCentralizado(
-      "JOGAR",
-      b.x + b.largura / 2,
-      b.y + 35,
-      18,
-      "bold",
-    );
+    this._textoCentralizado("JOGAR", b.x + b.largura / 2, b.y + 35, 18, "bold");
 
     this.preenchimento("#cbd5e1");
     this._textoCentralizado("ENTER ou clique para começar", 300, 439, 14);
     this.preenchimento("#64748b");
     this._textoCentralizado(
-      "WASD / SETAS  mover     •     ESPAÇO  bomba     •     R  reiniciar",
+      "WASD / SETAS  mover     -     ESPAÇO  bomba     -     R  reiniciar",
       300,
       478,
       13,
     );
   }
 
+  /**
+   * Desenha a prancha com o mapa de exemplo e os elementos do jogo.
+   */
   _desenharPranchaMenu() {
     const x = 188;
     const y = 198;
@@ -231,7 +293,13 @@ class Bomberman extends JS_CG_2D_API {
     ];
 
     this.preenchimento("#0f172a");
-    this.retangulo(x - 8, y - 8, celula * 7 + 16, celula * 5 + 16, Estilo.PREENCHIDO);
+    this.retangulo(
+      x - 8,
+      y - 8,
+      celula * 7 + 16,
+      celula * 5 + 16,
+      Estilo.PREENCHIDO,
+    );
 
     for (let row = 0; row < mapa.length; row++) {
       for (let col = 0; col < mapa[row].length; col++) {
@@ -239,27 +307,54 @@ class Bomberman extends JS_CG_2D_API {
         const px = x + col * celula;
         const py = y + row * celula;
         this.preenchimento(
-          tile === 1 ? "#475569" : tile === 2 ? "#a87945" : "#1e293b",
+          tile === 1 ? COR.FIXO : tile === 2 ? COR.QUEBRAVEL : COR.BOMBA,
         );
-        this.retangulo(px + 1, py + 1, celula - 2, celula - 2, Estilo.PREENCHIDO);
+        this.retangulo(
+          px + 1,
+          py + 1,
+          celula - 2,
+          celula - 2,
+          Estilo.PREENCHIDO,
+        );
       }
     }
 
     this.preenchimento("#22c55e");
     this.circulo(x + celula + 8, y + celula + 8, 16, 16, Estilo.PREENCHIDO);
     this.preenchimento("#ef4444");
-    this.circulo(x + celula * 5 + 8, y + celula * 3 + 8, 16, 16, Estilo.PREENCHIDO);
+    this.circulo(
+      x + celula * 5 + 8,
+      y + celula * 3 + 8,
+      16,
+      16,
+      Estilo.PREENCHIDO,
+    );
     this.preenchimento("#0b1220");
-    this.circulo(x + celula * 3 + 9, y + celula * 3 + 9, 14, 14, Estilo.PREENCHIDO);
+    this.circulo(
+      x + celula * 3 + 9,
+      y + celula * 3 + 9,
+      14,
+      14,
+      Estilo.PREENCHIDO,
+    );
     this.preenchimento("#f87171");
-    this.circulo(x + celula * 3 + 18, y + celula * 3 + 4, 5, 5, Estilo.PREENCHIDO);
+    this.circulo(
+      x + celula * 3 + 18,
+      y + celula * 3 + 4,
+      5,
+      5,
+      Estilo.PREENCHIDO,
+    );
   }
 
   _textoCentralizado(texto, x, y, tamanho, tipo = "normal") {
-    this.gc.save();
-    this.gc.textAlign = "center";
-    this.texto(texto, x, y, tamanho, tipo);
-    this.gc.restore();
+    this.empilhar();
+    try {
+      this.gc.textAlign = "center";
+      this.texto(texto, x, y, tamanho, tipo);
+    } finally {
+      this.desempilhar();
+    }
   }
 
   _desenharHud() {

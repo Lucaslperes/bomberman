@@ -16,6 +16,9 @@ class Bomberman extends JS_CG_2D_API {
     this.menuJogar = { x: 180, y: 354, largura: 240, altura: 54 };
     this.mouse = { x: -1, y: -1 };
     this.mapa = new Mapa(this.COLS, this.ROWS);
+    EfeitosSonoros.carregarSom("bomb_launch", "sons/bomb_launch.mp3");
+    EfeitosSonoros.carregarSom("bomb_explosion", "sons/bomb_explosion.mp3");
+    EfeitosSonoros.carregarSom("death", "sons/death.mp3");
     this.resetarJogo();
   }
 
@@ -113,6 +116,7 @@ class Bomberman extends JS_CG_2D_API {
     if (jaTem) return;
 
     this.bombas.push(this.jogador.criarBomba(this.ALCANCE));
+    EfeitosSonoros.tocarSom("bomb_launch", false, true);
   }
 
   _bombaSolidaEm(col, row) {
@@ -121,7 +125,13 @@ class Bomberman extends JS_CG_2D_API {
 
   atualizar(dt) {
     if (!this.jogoIniciado || this.jogoPausado) return;
-    if (!this.jogador.vivo || this.vitoria) return;
+
+    if (!this.jogador.vivo) {
+      this.jogador.atualizarAnimacao(dt);
+      return;
+    }
+    
+    if (this.vitoria) return;
 
     const ocupada = (c, r) => this._bombaSolidaEm(c, r);
 
@@ -162,7 +172,6 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   desenhar() {
-    
     if (!this.jogoIniciado) {
       this._desenharMenu();
       return;

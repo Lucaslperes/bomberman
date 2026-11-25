@@ -4,7 +4,7 @@
 
 ## 📋 1. Sobre o projeto
 
-O projeto consiste em uma versão minimalista do clássico jogo Bomberman, desenvolvida utilizando exclusivamente primitivas geométricas (retângulos e pontos), sem a utilização de sprites ou imagens externas.
+O projeto consiste em uma versão minimalista do clássico jogo Bomberman, que combina primitivas geométricas para o cenário com sprites animadas para o jogador.
 
 ### Objetivos do jogo
 
@@ -17,8 +17,9 @@ O projeto consiste em uma versão minimalista do clássico jogo Bomberman, desen
 - Mapa em grade de **15 × 13 células**, com 40 pixels por célula.
 - Paredes fixas seguindo o padrão clássico (bordas e pilares em posições pares).
 - Blocos quebráveis distribuídos aleatoriamente.
-- Jogador representado pela cor verde e controlado pelo teclado.
-- Inimigos representados pela cor vermelha, com movimentação aleatória.
+- Jogador controlado pelo teclado, com sprites de caminhada nas quatro direções e animação de knockout.
+- Inimigos com sprites animadas de caminhada e movimentação aleatória.
+- Efeitos sonoros para a abertura, o lançamento e a explosão das bombas e a morte do jogador.
 - Bombas com fusível e explosão em formato de cruz, com alcance de duas células.
 - Condições de vitória e derrota.
 - Reinício da partida utilizando a tecla `R`.
@@ -57,6 +58,8 @@ bomberman/
 ├── Bomba.js          # Fusível, explosão e dano
 ├── Inimigo.js        # Inteligência de movimentação
 ├── Jogador.js        # Movimento e estado de vida do jogador
+├── imagens/          # Sprites do jogador e de caminhada dos inimigos
+├── sons/             # Efeitos sonoros do jogo
 ├── bomberman.js      # Classe principal e orquestração do jogo
 └── DOCUMENTACAO.txt  # Documentação original
 ```
@@ -97,7 +100,7 @@ Dessa forma, as demais classes reutilizam esses métodos, evitando a repetição
 
 - Não utiliza módulos ES (`import`/`export`).
 - Não necessita de ferramentas de build.
-- Não utiliza sprites ou imagens externas.
+- As sprites do jogador ficam na pasta `imagens/` do jogo.
 - Utiliza scripts tradicionais por meio de tags `<script>`, seguindo o mesmo padrão dos demais exemplos da API.
 
 ## ⚙️ 5. Desenvolvimento e funcionamento
@@ -151,7 +154,7 @@ Características:
 - Utiliza um sistema de cooldown entre os movimentos.
 - Só pode se movimentar para células caminháveis e que não estejam bloqueadas por bombas sólidas.
 - O método `criarBomba(alcance)` instancia uma nova bomba na posição atual do jogador.
-- O método `desenhar()` representa o jogador por meio de um quadrado verde com um ponto claro centralizado.
+- O método `desenhar()` exibe as sprites de caminhada de acordo com a direção e a sequência de knockout quando o jogador morre.
 
 ### 5.5. Bombas — Bomba.js
 
@@ -178,6 +181,7 @@ Os inimigos possuem movimentação aleatória e utilizam intervalos de tempo ent
 
 Características:
 
+- Utilizam seis sprites de caminhada em sequência, animadas enquanto se deslocam.
 - Escolhem uma direção válida a cada intervalo de movimentação.
 - Preferem manter a direção atual, mas podem mudar aleatoriamente.
 - Evitam paredes e bombas sólidas.
@@ -215,7 +219,16 @@ A renderização segue a seguinte ordem:
 5. Desenho dos inimigos.
 6. Renderização do HUD (informações na tela).
 
-### 5.8. Regras de fim de jogo
+### 5.8. Efeitos sonoros
+
+Os arquivos da pasta `sons/` são registrados com `EfeitosSonoros.carregarSom()` e tocados no evento correspondente:
+
+- `opening.mp3`: início da partida.
+- `bomb_launch.mp3`: plantio válido de uma bomba.
+- `bomb_explosion.mp3`: detonação de uma bomba.
+- `death.mp3`: primeira vez que o jogador morre na partida.
+
+### 5.9. Regras de fim de jogo
 
 **Derrota:**
 - O jogador é atingido por uma explosão.
@@ -294,8 +307,8 @@ O jogo utiliza uma representação visual minimalista, baseada exclusivamente em
 | Fundo | Tom escuro azulado |
 | Parede fixa | Cinza |
 | Bloco quebrável | Bege / marrom claro |
-| Jogador | Verde com ponto claro central |
-| Inimigo | Vermelho com ponto claro central |
+| Jogador | Sprites de caminhada direcionais e animação de knockout |
+| Inimigo | Sprite animada de caminhada |
 | Bomba | Preto / cinza escuro com ponto de pavio |
 | Explosão | Amarelo |
 
@@ -305,8 +318,6 @@ As seguintes funcionalidades são possibilidades de evolução do projeto e aind
 
 - **Power-ups:** itens que aumentam a quantidade de bombas, o alcance das explosões ou a velocidade do jogador.
 - **Bombas simultâneas:** ampliação da quantidade de bombas disponíveis por padrão.
-- **Efeitos sonoros:** integração com a funcionalidade `EfeitosSonoros` da API.
-- **Sprites e animações:** substituição ou complementação das primitivas geométricas por sprites e animações em frames.
 - **Controles para dispositivos móveis:** implementação de controles touch utilizando `BotaoTouch`.
 - **Sistema de fases:** criação de diferentes mapas e níveis de dificuldade.
 

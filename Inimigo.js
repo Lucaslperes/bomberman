@@ -8,23 +8,53 @@ class Inimigo {
     this.intervaloPasso = intervaloPasso;
     this.cooldown = Math.random() * intervaloPasso;
     this.dir = { dc: 0, dr: 0 };
+    this.sprites = Array.from({ length: 6 }, (_, indice) => {
+      const imagem = new Image();
+      imagem.src = `imagens/inimigo_frente_${indice + 1}.png`;
+      return imagem;
+    });
+    this.frame = 0;
+    this.tempoAnimacao = 0;
+    this.intervaloAnimacao = 0.12;
   }
 
   atualizar(dt, mapa, ocupadaPorBomba) {
-  this.cooldown -= dt;
-    if (this.cooldown > 0) return;
+    // Atualiza animação e movimento do inimigo.
+    this.cooldown -= dt;
+    // Escolhe direção e tenta mover a cada intervaloPasso segundos.
+    if (this.cooldown <= 0) {
+      this.cooldown = this.intervaloPasso;
+      this._escolherDirecao(mapa, ocupadaPorBomba);
 
-    this.cooldown = this.intervaloPasso;
-    this._escolherDirecao(mapa, ocupadaPorBomba);
+      const nc = this.pos.col + this.dir.dc;
+      const nr = this.pos.row + this.dir.dr;
+      // Tenta mover para a célula na direção escolhida.
+      if (mapa.caminhavel(nc, nr) && !ocupadaPorBomba(nc, nr)) {
+        this.pos.col = nc;
+        this.pos.row = nr;
+      } else {
+        this.dir = { dc: 0, dr: 0 };
+      }
+    }
 
-    const nc = this.pos.col + this.dir.dc;
-    const nr = this.pos.row + this.dir.dr;
+    const proximaCol = this.pos.col + this.dir.dc;
+    const proximaLinha = this.pos.row + this.dir.dr;
+    const andando =
+      (this.dir.dc !== 0 || this.dir.dr !== 0) &&
+      mapa.caminhavel(proximaCol, proximaLinha) &&
+      !ocupadaPorBomba(proximaCol, proximaLinha);
+    
+    if (!andando) {
+      this.frame = 0;
+      this.tempoAnimacao = 0;
+      return;
+    }
 
-    if (mapa.caminhavel(nc, nr) && !ocupadaPorBomba(nc, nr)) {
-      this.pos.col = nc;
-      this.pos.row = nr;
-    } else {
-      this.dir = { dc: 0, dr: 0 };
+    this.tempoAnimacao += dt;
+    // Atualiza o frame da animação de caminhada.
+    while (this.tempoAnimacao >= this.intervaloAnimacao) {
+      this.frame = (this.frame + 1) % this.sprites.length;
+      this.tempoAnimacao -= this.intervaloAnimacao;
     }
   }
 
@@ -70,13 +100,13 @@ class Inimigo {
   }
 
   desenhar(api, tamanhoCelula) {
-    DesenhoGrade.agente(
-      api,
-      this.pos.col,
-      this.pos.row,
-      tamanhoCelula,
-      COR.INIMIGO,
-      COR.INIMIGO_PONTO,
-    );
+    const sprite = this.sprites[this.frame];
+    if (!sprite.complete || sprite.naturalWidth === 0) return;
+
+    const largura = tamanhoCelula * 0.8;
+    const altura = tamanhoCelula * 1.2;
+    const x = this.pos.col * tamanhoCelula + (tamanhoCelula - largura) / 2;
+    const y = (this.pos.row + 1) * tamanhoCelula - altura;
+    api.imagem(sprite, x, y, largura, altura);
   }
 }

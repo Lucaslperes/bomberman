@@ -28,6 +28,7 @@ class Bomba {
 
   _iniciarExplosao(mapa) {
     this.explodindo = true;
+    EfeitosSonoros.tocarSom("bomb_explosion", false, true);
     this.celulas = [this.pos.clonar()];
 
     const dirs = [

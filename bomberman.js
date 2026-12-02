@@ -10,6 +10,8 @@ class Bomberman extends JS_CG_2D_API {
     this.MAX_BOMBAS = 1;
     this.ALCANCE = 1;
     this.QTD_INIMIGOS = 3;
+    // Altura da área do mapa (a faixa de controles touch fica abaixo dela).
+    this.alturaJogo = this.ROWS * this.CELULA;
 
     this.teclas = {};
     this.jogoIniciado = false;
@@ -48,6 +50,7 @@ class Bomberman extends JS_CG_2D_API {
 
   iniciarJogo() {
     this.resetarJogo();
+    this._criarControlesTouch();
     this.jogoIniciado = true;
   }
 
@@ -79,37 +82,105 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   teclaPressionada(e) {
-    this.teclas[e.code] = true;
+    // Os botões touch da API enviam só 'key'; o teclado real envia 'code'.
+    const code = e.code ?? e.key;
+    this.teclas[code] = true;
 
     if (!this.jogoIniciado) {
-      if (e.code === "Enter") {
+      if (code === "Enter") {
         this.iniciarJogo();
       }
-      if (e.altKey && e.code === "KeyF") {
+      if (e.altKey && code === "KeyF") {
         this.telaCheia();
       }
       return;
     }
 
-    if (e.code === "KeyP" && !e.repeat && this.jogador.vivo && !this.vitoria) {
+    if (code === "KeyP" && !e.repeat && this.jogador.vivo && !this.vitoria) {
       this.jogoPausado = !this.jogoPausado;
       this.teclas = {};
       return;
     }
 
-    if (e.code === "Space") {
+    if (code === "Space") {
       this._plantarBomba();
     }
-    if (e.code === "KeyR") {
+    if (code === "KeyR") {
       this.resetarJogo();
     }
-    if (e.altKey && e.code === "KeyF") {
+    if (e.altKey && code === "KeyF") {
       this.telaCheia();
     }
   }
 
   teclaLiberada(e) {
-    this.teclas[e.code] = false;
+    const code = e.code ?? e.key;
+    this.teclas[code] = false;
+  }
+
+  /**
+   * Cria os botões touch na faixa abaixo do mapa: D-pad (esquerda), pausa e
+   * reiniciar (centro) e bomba (direita). Cada botão simula uma tecla via
+   * teclaAssociada, então Jogador e as regras do jogo não precisam mudar.
+   */
+  _criarControlesTouch() {
+    if (this.getBotaoTouch("cima")) {
+      return;
+    }
+
+    const t = CONTROLES.TAMANHO_DPAD;
+    const passo = t + CONTROLES.ESPACAMENTO;
+    const cx = 105;
+    const cy = this.alturaJogo + CONTROLES.ALTURA / 2;
+
+    const neutro = [
+      "rgba(30, 41, 59, 0.9)",
+      "rgba(251, 191, 36, 0.85)",
+      "rgba(248, 250, 252, 0.5)",
+      "#f8fafc",
+    ];
+    const vermelho = [
+      "rgba(239, 68, 68, 0.8)",
+      "rgba(185, 28, 28, 0.95)",
+      "rgba(254, 202, 202, 0.7)",
+      "#f8fafc",
+    ];
+
+    const criar = (id, x, y, l, a, rotulo, tecla, fonte, cores = neutro) =>
+      this.criarBotaoTouch(id, x, y, l, a, rotulo, tecla)
+        .setCores(...cores)
+        .setTamanhoFonte(fonte);
+
+    // D-pad
+    criar("cima", cx - t / 2, cy - t / 2 - passo, t, t, "▲", "ArrowUp", 24);
+    criar("baixo", cx - t / 2, cy - t / 2 + passo, t, t, "▼", "ArrowDown", 24);
+    criar(
+      "esquerda",
+      cx - t / 2 - passo,
+      cy - t / 2,
+      t,
+      t,
+      "◀",
+      "ArrowLeft",
+      24,
+    );
+    criar(
+      "direita",
+      cx - t / 2 + passo,
+      cy - t / 2,
+      t,
+      t,
+      "▶",
+      "ArrowRight",
+      24,
+    );
+
+    // Pausa e reiniciar
+    criar("pausa", 245, cy - 55, 110, 50, "PAUSA", "KeyP", 16);
+    criar("reiniciar", 245, cy + 5, 110, 50, "REINICIAR", "KeyR", 16);
+
+    // Bomba
+    criar("bomba", 430, cy - 65, 130, 130, "BOMBA", "Space", 22, vermelho);
   }
 
   cliqueDoMouse(e) {
@@ -209,6 +280,16 @@ class Bomberman extends JS_CG_2D_API {
 
     this.limparTela(COR.FUNDO);
 
+    // Faixa dos controles touch (os botões são desenhados pela API por cima).
+    this.preenchimento(COR.PAINEL_CONTROLES);
+    this.retangulo(
+      0,
+      this.alturaJogo,
+      this.larguraTela(),
+      CONTROLES.ALTURA,
+      Estilo.PREENCHIDO,
+    );
+
     this.mapa.desenhar(this, this.CELULA);
 
     for (const bomba of this.bombas) {
@@ -230,7 +311,7 @@ class Bomberman extends JS_CG_2D_API {
       this._textoCentralizado(
         "PAUSADO",
         this.larguraTela() / 2,
-        this.alturaTela() / 2,
+        this.alturaJogo / 2,
         32,
         "bold",
       );
@@ -238,7 +319,7 @@ class Bomberman extends JS_CG_2D_API {
       this._textoCentralizado(
         "Pressione P para continuar",
         this.larguraTela() / 2,
-        this.alturaTela() / 2 + 30,
+        this.alturaJogo / 2 + 30,
         14,
       );
     }
@@ -253,7 +334,7 @@ class Bomberman extends JS_CG_2D_API {
       0,
       0,
       this.larguraTela(),
-      this.alturaTela(),
+      this.alturaJogo,
       Estilo.PREENCHIDO,
     );
 
@@ -414,7 +495,7 @@ class Bomberman extends JS_CG_2D_API {
     this.texto(
       "Setas/WASD mover | Espaço bomba | R reiniciar",
       12,
-      this.alturaTela() - 12,
+      this.alturaJogo - 12,
       13,
     );
 
@@ -423,22 +504,16 @@ class Bomberman extends JS_CG_2D_API {
       this.texto(
         "Você perdeu! Pressione R",
         160,
-        this.alturaTela() / 2,
+        this.alturaJogo / 2,
         22,
         "bold",
       );
     } else if (this.vitoria) {
-      this.texto(
-        "Vitória! Pressione R",
-        190,
-        this.alturaTela() / 2,
-        22,
-        "bold",
-      );
+      this.texto("Vitória! Pressione R", 190, this.alturaJogo / 2, 22, "bold");
     }
   }
 }
 
 window.addEventListener("load", () => {
-  new Bomberman("Bomberman", "gameCanvas", 600, 520);
+  new Bomberman("Bomberman", "gameCanvas", 600, 520 + CONTROLES.ALTURA);
 });

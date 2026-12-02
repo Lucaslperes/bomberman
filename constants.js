@@ -32,6 +32,7 @@ const COR = Object.freeze({
   EXPLOSAO: "#fbbf24",
   TEXTO: "#f8fafc",
   FUNDO_ESCURO_OPACO: "rgba(15, 23, 42, 0.72)",
+  PAINEL_CONTROLES: "#0f172a",
 });
 
 /**
@@ -59,4 +60,16 @@ const MOVIMENTO = Object.freeze({
   VELOCIDADE_JOGADOR: 200,
   VELOCIDADE_INIMIGO: 90,
   MARGEM_COLISAO: 6,
+});
+
+/**
+ * Layout dos controles touch (faixa abaixo da área do mapa).
+ * - ALTURA: altura da faixa em pixels, somada à altura do canvas.
+ * - TAMANHO_DPAD / ESPACAMENTO: tamanho dos botões direcionais e folga entre eles.
+ * @readonly
+ */
+const CONTROLES = Object.freeze({
+  ALTURA: 210,
+  TAMANHO_DPAD: 60,
+  ESPACAMENTO: 4,
 });

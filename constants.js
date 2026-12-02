@@ -31,5 +31,32 @@ const COR = Object.freeze({
   BOMBA_PAVIO: "#f87171",
   EXPLOSAO: "#fbbf24",
   TEXTO: "#f8fafc",
-  FUNDO_PAUSA: "rgba(15, 23, 42, 0.72)",
+  FUNDO_ESCURO_OPACO: "rgba(15, 23, 42, 0.72)",
+});
+
+/**
+ * Parâmetros dos sprites dos personagens (jogador e inimigos).
+ * - PASTA: diretório das imagens, usado em carregarFrames().
+ * - PROPORCAO_*: tamanho do sprite relativo ao tamanho da célula.
+ * - ATRASO_ANIMACAO: frames do game loop entre cada troca de quadro (Sprite.delayAnimacao).
+ * @readonly
+ */
+const SPRITE = Object.freeze({
+  PASTA: "imagens",
+  PROPORCAO_LARGURA: 0.8,
+  PROPORCAO_ALTURA: 1.2,
+  ATRASO_ANIMACAO: 7,
+});
+
+/**
+ * Parâmetros de movimento dos personagens.
+ * - VELOCIDADE_*: pixels por segundo (a API aplica via Sprite.setVelocidade).
+ * - MARGEM_COLISAO: pixels descontados de cada lado da célula na hitbox,
+ *   para o contato entre personagens não ser "injusto" nas quinas.
+ * @readonly
+ */
+const MOVIMENTO = Object.freeze({
+  VELOCIDADE_JOGADOR: 200,
+  VELOCIDADE_INIMIGO: 90,
+  MARGEM_COLISAO: 6,
 });

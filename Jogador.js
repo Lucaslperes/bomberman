@@ -1,87 +1,79 @@
 /**
  * Jogador controlado pelo teclado.
- * Responsabilidade: posição, movimento em grade e estado de vida.
+ * Responsabilidade: intenção de movimento, direção, animação e estado de vida.
+ * É um Sprite (via EntidadeGrade); os quadros são carregados pela API
+ * (carregarFrames) e injetados pelo jogo.
  */
-class Jogador {
-  constructor(col, row, intervaloPasso = 0.2) {
-    this.pos = new Celula(col, row);
-    this.intervaloPasso = intervaloPasso;
-    this.cooldown = 0;
+class Jogador extends EntidadeGrade {
+  /**
+   * @param {number} col
+   * @param {number} row
+   * @param {number} tamanhoCelula
+   * @param {{baixo: Image[], cima: Image[], direita: Image[], esquerda: Image[], knockout: Image[]}} animacoes
+   * @param {number} velocidade Pixels por segundo.
+   */
+  constructor(
+    col,
+    row,
+    tamanhoCelula,
+    animacoes,
+    velocidade = MOVIMENTO.VELOCIDADE_JOGADOR,
+  ) {
+    super(col, row, tamanhoCelula, velocidade);
+    this.animacoes = animacoes;
     this.vivo = true;
     this.direcao = "baixo";
-    this.frame = 0;
-    this.tempoAnimacao = 0;
-    this.frameKnockout = 0;
-    this.tempoKnockout = 0;
-    this.intervaloAnimacao = 0.12;
-    this.sprites = {
-      baixo: this._carregarSprites("walk_baixo"),
-      cima: this._carregarSprites("walk_cima"),
-      direita: this._carregarSprites("walk_direita"),
-      esquerda: this._carregarSprites("walk_esquerda"),
-      knockout: this._carregarSprites("knockout"),
-    };
+    this.setAnimacao(this.animacoes.baixo);
   }
 
   atualizar(dt, teclas, mapa, ocupadaPorBomba) {
     if (!this.vivo) return;
 
     const { dc, dr } = this._direcaoTeclas(teclas);
-    if (dc !== 0 || dr !== 0) {
-      this.direcao =
-        dc < 0 ? "esquerda" : dc > 0 ? "direita" : dr < 0 ? "cima" : "baixo";
-    }
+    const querMover = dc !== 0 || dr !== 0;
 
-    const podeMover =
-      (dc !== 0 || dr !== 0) &&
-      mapa.caminhavel(this.pos.col + dc, this.pos.row + dr) &&
-      !ocupadaPorBomba(this.pos.col + dc, this.pos.row + dr);
-
-    if (podeMover) {
-      this.tempoAnimacao += dt;
-      while (this.tempoAnimacao >= this.intervaloAnimacao) {
-        this.frame = (this.frame + 1) % this.sprites[this.direcao].length;
-        this.tempoAnimacao -= this.intervaloAnimacao;
+    if (querMover) {
+      if (this.andando) {
+        // Permite voltar no meio do passo, o que deixa o controle mais ágil.
+        if (this.ehOposto(dc, dr)) {
+          this.inverterPasso();
+          this._virarPara(dc, dr);
+        }
+      } else {
+        this._virarPara(dc, dr);
+        if (this.podeIr(dc, dr, mapa, ocupadaPorBomba)) {
+          this.iniciarPasso(this.pos.col + dc, this.pos.row + dr);
+        }
       }
-    } else {
-      this.frame = 0;
-      this.tempoAnimacao = 0;
     }
 
-    this.cooldown -= dt;
-    if (this.cooldown > 0) return;
+    // Se um passo termina e o próximo começa no frame seguinte, a animação
+    // não é reiniciada: a caminhada fica contínua enquanto a tecla é mantida.
+    if (this.andando) this.atualizarMovimento(dt);
+    else this.reiniciarAnimacao();
+  }
 
-    if (dc === 0 && dr === 0) return;
-    if (this._tentarMover(dc, dr, mapa, ocupadaPorBomba)) {
-      this.cooldown = this.intervaloPasso;
-    }
+  /** Atualiza a direção e troca a animação (só reinicia se a direção mudou). */
+  _virarPara(dc, dr) {
+    this.direcao =
+      dc < 0 ? "esquerda" : dc > 0 ? "direita" : dr < 0 ? "cima" : "baixo";
+    this.setAnimacao(this.animacoes[this.direcao]);
   }
 
   _direcaoTeclas(teclas) {
-    if (teclas["ArrowLeft"] || teclas["KeyA"]) return { dc: -1, dr: 0 };
-    if (teclas["ArrowRight"] || teclas["KeyD"]) return { dc: 1, dr: 0 };
-    if (teclas["ArrowUp"] || teclas["KeyW"]) return { dc: 0, dr: -1 };
-    if (teclas["ArrowDown"] || teclas["KeyS"]) return { dc: 0, dr: 1 };
+    if (teclas["ArrowLeft"] || teclas["KeyA"]) {
+      return { dc: -1, dr: 0 };
+    }
+    if (teclas["ArrowRight"] || teclas["KeyD"]) {
+      return { dc: 1, dr: 0 };
+    }
+    if (teclas["ArrowUp"] || teclas["KeyW"]) {
+      return { dc: 0, dr: -1 };
+    }
+    if (teclas["ArrowDown"] || teclas["KeyS"]) {
+      return { dc: 0, dr: 1 };
+    }
     return { dc: 0, dr: 0 };
-  }
-
-  _carregarSprites(prefixo) {
-    const quantidade = prefixo === "knockout" ? 7 : 3;
-    return Array.from({ length: quantidade }, (_, indice) => {
-      const imagem = new Image();
-      imagem.src = `imagens/bomberman_${prefixo}_${indice + 1}.png`;
-      return imagem;
-    });
-  }
-
-  _tentarMover(dc, dr, mapa, ocupadaPorBomba) {
-    const nc = this.pos.col + dc;
-    const nr = this.pos.row + dr;
-    if (!mapa.caminhavel(nc, nr)) return false;
-    if (ocupadaPorBomba(nc, nr)) return false;
-    this.pos.col = nc;
-    this.pos.row = nr;
-    return true;
   }
 
   /** Cria bomba na célula atual, se as regras do jogo permitirem. */
@@ -89,49 +81,22 @@ class Jogador {
     return new Bomba(this.pos.col, this.pos.row, alcance);
   }
 
-  estaEm(col, row) {
-    return this.pos.col === col && this.pos.row === row;
-  }
-
   morrer() {
     if (!this.vivo) {
       return;
     }
     this.vivo = false;
+    this.interromperMovimento();
     EfeitosSonoros.tocarSom("death", true);
-    this.frameKnockout = 0;
-    this.tempoKnockout = 0;
+    this.setAnimacao(this.animacoes.knockout);
   }
 
-  atualizarAnimacao(dt) {
-    if (this.vivo || this.frameKnockout >= this.sprites.knockout.length - 1) {
+  /** Avança a animação de knockout uma única vez (para no último quadro). */
+  atualizarAnimacao() {
+    if (this.vivo || this.frameAtual >= this.animacaoAtual.length - 1) {
       return;
     }
 
-    this.tempoKnockout += dt;
-
-    while (
-      this.tempoKnockout >= this.intervaloAnimacao &&
-      this.frameKnockout < this.sprites.knockout.length - 1
-    ) {
-      this.frameKnockout++;
-      this.tempoKnockout -= this.intervaloAnimacao;
-    }
-  }
-
-  desenhar(api, tamanhoCelula) {
-    const sprite = this.vivo
-      ? this.sprites[this.direcao][this.frame]
-      : this.sprites.knockout[this.frameKnockout];
-
-    if (!sprite.complete || sprite.naturalWidth === 0) {
-      return;
-    }
-
-    const largura = tamanhoCelula * 0.8;
-    const altura = tamanhoCelula * 1.2;
-    const x = this.pos.col * tamanhoCelula + (tamanhoCelula - largura) / 2;
-    const y = (this.pos.row + 1) * tamanhoCelula - altura;
-    api.imagem(sprite, x, y, largura, altura);
+    this.avancarAnimacao();
   }
 }

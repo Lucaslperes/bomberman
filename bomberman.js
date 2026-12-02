@@ -13,13 +13,37 @@ class Bomberman extends JS_CG_2D_API {
 
     this.teclas = {};
     this.jogoIniciado = false;
-    this.menuJogar = { x: 180, y: 354, largura: 240, altura: 54 };
+    // BotaoTouch da API usado apenas para o teste de área (contem / foiClicado).
+    this.menuJogar = new BotaoTouch("jogar", 180, 354, 240, 54, "JOGAR");
     this.mouse = { x: -1, y: -1 };
     this.mapa = new Mapa(this.COLS, this.ROWS);
+
+    this._carregarSons();
+    this._carregarAnimacoes();
+    this.resetarJogo();
+  }
+
+  /** Carrega os quadros uma única vez, com carregarFrames() da API. */
+  _carregarAnimacoes() {
+    const pasta = SPRITE.PASTA;
+    const caminhada = (dir) =>
+      this.carregarFrames(`bomberman_walk_${dir}`, 3, pasta);
+
+    this.animJogador = {
+      baixo: caminhada("baixo"),
+      cima: caminhada("cima"),
+      direita: caminhada("direita"),
+      esquerda: caminhada("esquerda"),
+      knockout: this.carregarFrames("bomberman_knockout", 7, pasta),
+    };
+    this.animInimigo = this.carregarFrames("inimigo_frente", 6, pasta);
+  }
+
+  _carregarSons() {
     EfeitosSonoros.carregarSom("bomb_launch", "sons/bomb_launch.mp3");
+    EfeitosSonoros.volumeSom("bomb_launch", 0.5);
     EfeitosSonoros.carregarSom("bomb_explosion", "sons/bomb_explosion.mp3");
     EfeitosSonoros.carregarSom("death", "sons/death.mp3");
-    this.resetarJogo();
   }
 
   iniciarJogo() {
@@ -29,7 +53,7 @@ class Bomberman extends JS_CG_2D_API {
 
   resetarJogo() {
     this.mapa.gerar(0.5);
-    this.jogador = new Jogador(1, 1);
+    this.jogador = new Jogador(1, 1, this.CELULA, this.animJogador);
     this.bombas = [];
     this.vitoria = false;
     this.jogoPausado = false;
@@ -49,7 +73,9 @@ class Bomberman extends JS_CG_2D_API {
       [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
     }
 
-    return candidatos.slice(0, qtd).map((c) => new Inimigo(c.col, c.row));
+    return candidatos
+      .slice(0, qtd)
+      .map((c) => new Inimigo(c.col, c.row, this.CELULA, this.animInimigo));
   }
 
   teclaPressionada(e) {
@@ -87,14 +113,7 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   cliqueDoMouse(e) {
-    const b = this.menuJogar;
-    if (
-      !this.jogoIniciado &&
-      e.x >= b.x &&
-      e.x <= b.x + b.largura &&
-      e.y >= b.y &&
-      e.y <= b.y + b.altura
-    ) {
+    if (!this.jogoIniciado && this.menuJogar.foiClicado(e)) {
       this.iniciarJogo();
     }
   }
@@ -113,7 +132,10 @@ class Bomberman extends JS_CG_2D_API {
     const jaTem = this.bombas.some(
       (b) => !b.explodindo && b.pos.igual(this.jogador.pos),
     );
-    if (jaTem) return;
+
+    if (jaTem) {
+      return;
+    }
 
     this.bombas.push(this.jogador.criarBomba(this.ALCANCE));
     EfeitosSonoros.tocarSom("bomb_launch", false, true);
@@ -124,14 +146,18 @@ class Bomberman extends JS_CG_2D_API {
   }
 
   atualizar(dt) {
-    if (!this.jogoIniciado || this.jogoPausado) return;
-
-    if (!this.jogador.vivo) {
-      this.jogador.atualizarAnimacao(dt);
+    if (!this.jogoIniciado || this.jogoPausado) {
       return;
     }
-    
-    if (this.vitoria) return;
+
+    if (!this.jogador.vivo) {
+      this.jogador.atualizarAnimacao();
+      return;
+    }
+
+    if (this.vitoria) {
+      return;
+    }
 
     const ocupada = (c, r) => this._bombaSolidaEm(c, r);
 
@@ -144,6 +170,7 @@ class Bomberman extends JS_CG_2D_API {
     for (const bomba of this.bombas) {
       bomba.atualizar(dt, this.mapa);
     }
+
     this.bombas = this.bombas.filter((b) => !b.finalizada);
 
     this._checarDanos();
@@ -161,14 +188,17 @@ class Bomberman extends JS_CG_2D_API {
       return;
     }
 
+    // colisao() da API: usa getBordas() das entidades (a célula inteira).
     for (const inimigo of this.inimigos) {
-      if (inimigo.colideCom(this.jogador.pos)) {
+      if (this.colisao(inimigo, this.jogador)) {
         this.jogador.morrer();
         return;
       }
     }
 
-    if (this.inimigos.length === 0) this.vitoria = true;
+    if (this.inimigos.length === 0) {
+      this.vitoria = true;
+    }
   }
 
   desenhar() {
@@ -185,23 +215,16 @@ class Bomberman extends JS_CG_2D_API {
       bomba.desenhar(this, this.CELULA);
     }
 
-    this.jogador.desenhar(this, this.CELULA);
+    this.desenharSprite(this.jogador);
 
     for (const inimigo of this.inimigos) {
-      inimigo.desenhar(this, this.CELULA);
+      this.desenharSprite(inimigo);
     }
 
     this._desenharHud();
 
     if (this.jogoPausado) {
-      this.preenchimento(COR.FUNDO_PAUSA);
-      this.retangulo(
-        0,
-        0,
-        this.larguraTela(),
-        this.alturaTela(),
-        Estilo.PREENCHIDO,
-      );
+      this._preencherFundoEscuroOpaco();
 
       this.preenchimento(COR.TEXTO);
       this._textoCentralizado(
@@ -219,6 +242,22 @@ class Bomberman extends JS_CG_2D_API {
         14,
       );
     }
+  }
+
+  _preencherFundoEscuroOpaco() {
+    const corPreenchimentoAnterior = this.gc.fillStyle;
+
+    this.preenchimento(COR.FUNDO_ESCURO_OPACO);
+
+    this.retangulo(
+      0,
+      0,
+      this.larguraTela(),
+      this.alturaTela(),
+      Estilo.PREENCHIDO,
+    );
+
+    this.preenchimento(corPreenchimentoAnterior);
   }
 
   _desenharMenu() {
@@ -264,16 +303,18 @@ class Bomberman extends JS_CG_2D_API {
 
     const b = this.menuJogar;
     //Verifica se o mouse está sobre o botão "Jogar"
-    const sobreBotao =
-      this.mouse.x >= b.x &&
-      this.mouse.x <= b.x + b.largura &&
-      this.mouse.y >= b.y &&
-      this.mouse.y <= b.y + b.altura;
+    const sobreBotao = b.contem(this.mouse.x, this.mouse.y);
 
     this.preenchimento(sobreBotao ? "#fcd34d" : "#fbbf24");
     this.retangulo(b.x, b.y, b.largura, b.altura, Estilo.PREENCHIDO);
     this.preenchimento("#172033");
-    this._textoCentralizado("JOGAR", b.x + b.largura / 2, b.y + 35, 18, "bold");
+    this._textoCentralizado(
+      b.rotulo,
+      b.x + b.largura / 2,
+      b.y + 35,
+      18,
+      "bold",
+    );
 
     this.preenchimento("#cbd5e1");
     this._textoCentralizado("ENTER ou clique para começar", 300, 439, 14);
@@ -356,6 +397,7 @@ class Bomberman extends JS_CG_2D_API {
     );
   }
 
+  /** A API não possui alinhamento de texto, então usa o contexto (gc) diretamente. */
   _textoCentralizado(texto, x, y, tamanho, tipo = "normal") {
     this.empilhar();
     try {
@@ -377,6 +419,7 @@ class Bomberman extends JS_CG_2D_API {
     );
 
     if (!this.jogador.vivo) {
+      this._preencherFundoEscuroOpaco();
       this.texto(
         "Você perdeu! Pressione R",
         160,
